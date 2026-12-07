@@ -1,8 +1,9 @@
 
 name: 'Release'
 
-# On every master push (and manually): tags the next minor version, then
-# publishes to PyPI (trusted publishing) and creates a GitHub release.
+# On every master push (and manually): runs tests, tags the next minor
+# version, then publishes to PyPI (trusted publishing) and creates a
+# GitHub release.
 # Tags are the source of truth for versions: the version is written into
 # _version.py only for the build and is not committed, so no push to the
 # protected master branch is needed.
@@ -17,8 +18,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   release:
     name: 'Release'
+    needs: tests
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

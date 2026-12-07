@@ -2,10 +2,9 @@
 name: 'pyjson-tricks'
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
+  # on master, run from release.yml before releasing
+  workflow_call:
 
 jobs:
   build:
