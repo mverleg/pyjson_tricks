@@ -47,13 +47,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip build
           python -m build
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+      # Tag only after publishing, so a failed publish can just be re-run.
       - name: Tag
         run: |
           VERSION='${{ steps.bump.outputs.version }}'
           git tag "v$VERSION"
           git push origin "v$VERSION"
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
