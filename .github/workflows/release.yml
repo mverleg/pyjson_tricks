@@ -49,6 +49,9 @@ jobs:
           python -m build
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # if a previous run published but failed to tag, a re-run continues
+          skip-existing: true
       # Tag only after publishing, so a failed publish can just be re-run.
       - name: Tag
         run: |
