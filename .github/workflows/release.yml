@@ -3,16 +3,15 @@ name: 'Release'
 
 # On every master push (and manually): bumps the minor version, commits
 # and tags it, then publishes to PyPI (trusted publishing) and creates a
-# GitHub release. On pull requests it only bumps and builds, as a dry run.
+# GitHub release.
 on:
   push:
     branches:
       - master
-  pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +21,7 @@ jobs:
     # Skip the version commit pushed by this workflow. (GITHUB_TOKEN pushes
     # do not trigger workflows anyway, this is just a safeguard.)
     if: "!(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Version '))"
-    environment: ${{ github.event_name != 'pull_request' && 'pypi' || '' }}
+    environment: pypi
     permissions:
       contents: write  # push version commit, tag and GitHub release
       id-token: write  # PyPI trusted publishing
@@ -56,7 +55,6 @@ jobs:
           python -m pip install --upgrade pip build
           python -m build
       - name: Commit and tag
-        if: github.event_name != 'pull_request'
         run: |
           VERSION='${{ steps.bump.outputs.version }}'
           git config user.name 'github-actions[bot]'
@@ -65,10 +63,8 @@ jobs:
           git tag "v$VERSION"
           git push origin HEAD:master "v$VERSION"
       - name: Publish to PyPI
-        if: github.event_name != 'pull_request'
         uses: pypa/gh-action-pypi-publish@release/v1
       - name: Create GitHub release
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
