@@ -477,6 +477,6 @@ Contributors not yet mentioned: `janLo` (performance boost).
 Tests are run automatically for commits to the repository for all
 supported versions. This is the status:
 
-![image](https://github.com/mverleg/pyjson_tricks/workflows/pyjson-tricks/badge.svg?branch=master)
+![image](https://github.com/mverleg/pyjson_tricks/actions/workflows/release.yml/badge.svg?branch=master)
 
 To run the tests manually for your version, see [this guide](tests/run_locally.md).
