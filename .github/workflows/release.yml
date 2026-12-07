@@ -1,9 +1,11 @@
 
 name: 'Release'
 
-# On every master push (and manually): bumps the minor version, commits
-# and tags it, then publishes to PyPI (trusted publishing) and creates a
-# GitHub release.
+# On every master push (and manually): tags the next minor version, then
+# publishes to PyPI (trusted publishing) and creates a GitHub release.
+# Tags are the source of truth for versions: the version is written into
+# _version.py only for the build and is not committed, so no push to the
+# protected master branch is needed.
 on:
   push:
     branches:
@@ -18,12 +20,9 @@ jobs:
   release:
     name: 'Release'
     runs-on: ubuntu-latest
-    # Skip the version commit pushed by this workflow. (GITHUB_TOKEN pushes
-    # do not trigger workflows anyway, this is just a safeguard.)
-    if: "!(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Version '))"
     environment: pypi
     permissions:
-      contents: write  # push version commit, tag and GitHub release
+      contents: write  # push tag and create GitHub release
       id-token: write  # PyPI trusted publishing
     steps:
       - uses: actions/checkout@v4
@@ -32,36 +31,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Bump minor version
+      - name: Determine next minor version
         id: bump
         run: |
-          VERSION="$(python - <<'EOF'
-          import re
-          pth = 'json_tricks/_version.py'
-          src = open(pth).read()
-          major, minor, _ = re.search(r"VERSION = '(\d+)\.(\d+)\.(\d+)'", src).groups()
-          version = '{}.{}.0'.format(major, int(minor) + 1)
-          open(pth, 'w').write(re.sub(r"VERSION = '[^']*'", "VERSION = '{}'".format(version), src))
-          print(version)
-          EOF
-          )"
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "Tag v$VERSION already exists" >&2
-            exit 1
-          fi
+          LATEST="$(git tag --list 'v*.*.*' --sort=-v:refname | head -n 1)"
+          VERSION="$(echo "${LATEST#v}" | awk -F. '{ print $1 "." $2 + 1 ".0" }')"
+          echo "Latest tag $LATEST, releasing $VERSION"
+          sed -i "s/^VERSION = .*/VERSION = '$VERSION'/" json_tricks/_version.py
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build
         run: |
           python -m pip install --upgrade pip build
           python -m build
-      - name: Commit and tag
+      - name: Tag
         run: |
           VERSION='${{ steps.bump.outputs.version }}'
-          git config user.name 'github-actions[bot]'
-          git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git commit -am "Version $VERSION"
           git tag "v$VERSION"
-          git push origin HEAD:master "v$VERSION"
+          git push origin "v$VERSION"
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
       - name: Create GitHub release
