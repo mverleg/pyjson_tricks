@@ -60,3 +60,12 @@ def base85_vsbase64_performance():
 
 	# Result on local PC in 2020: base84 is 53x slower to encode
 	# (urlsafe also costs a bit of performance, about 2x)
+
+def test_filtered_wrapper_invalid_encoder():
+	from json_tricks.utils import filtered_wrapper
+	try:
+		filtered_wrapper(123)
+	except TypeError:
+		pass
+	else:
+		raise AssertionError('invalid encoder should raise TypeError')
