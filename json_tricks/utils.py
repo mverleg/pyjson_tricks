@@ -59,7 +59,7 @@ def filtered_wrapper(encoder):
 	if hasattr(encoder, "default"):
 		encoder = encoder.default
 	elif not hasattr(encoder, '__call__'):
-		raise TypeError('`obj_encoder` {0:} does not have `default` method and is not callable'.format(enc))
+		raise TypeError('`obj_encoder` {0:} does not have `default` method and is not callable'.format(encoder))
 	names = get_arg_names(encoder)
 
 	def wrapper(*args, **kwargs):

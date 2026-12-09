@@ -1,7 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from json_tricks.utils import hashodict, get_arg_names, nested_index
+from pytest import raises
+
+from json_tricks.utils import hashodict, get_arg_names, nested_index, filtered_wrapper
 
 
 def test_hashodict():
@@ -60,3 +62,8 @@ def base85_vsbase64_performance():
 
 	# Result on local PC in 2020: base84 is 53x slower to encode
 	# (urlsafe also costs a bit of performance, about 2x)
+
+
+def test_filtered_wrapper_invalid_encoder():
+	with raises(TypeError, match='`obj_encoder` 123 does not have `default` method'):
+		filtered_wrapper(123)
