@@ -82,6 +82,11 @@ class TricksEncoder(JSONEncoder):
 		return obj
 
 
+def _timezone_name(tzinfo):
+	# Named zones need their IANA identifier; tzname(None) may return None.
+	return getattr(tzinfo, 'zone', None) or getattr(tzinfo, 'key', None) or tzinfo.tzname(None)
+
+
 def json_date_time_encode(obj, primitives=False):
 	"""
 	Encode a date, time, datetime or timedelta to a string of a json dictionary, including optional timezone.
@@ -96,10 +101,7 @@ def json_date_time_encode(obj, primitives=False):
 			('day', obj.day), ('hour', obj.hour), ('minute', obj.minute),
 			('second', obj.second), ('microsecond', obj.microsecond)])
 		if obj.tzinfo:
-			if hasattr(obj.tzinfo, 'zone'):
-				dct['tzinfo'] = obj.tzinfo.zone
-			else:
-				dct['tzinfo'] = obj.tzinfo.tzname(None)
+			dct['tzinfo'] = _timezone_name(obj.tzinfo)
 			dct['is_dst'] = bool(obj.dst())
 	elif isinstance(obj, date):
 		dct = hashodict([('__date__', None), ('year', obj.year), ('month', obj.month), ('day', obj.day)])
@@ -107,10 +109,7 @@ def json_date_time_encode(obj, primitives=False):
 		dct = hashodict([('__time__', None), ('hour', obj.hour), ('minute', obj.minute),
 			('second', obj.second), ('microsecond', obj.microsecond)])
 		if obj.tzinfo:
-			if hasattr(obj.tzinfo, 'zone'):
-				dct['tzinfo'] = obj.tzinfo.zone
-			else:
-				dct['tzinfo'] = obj.tzinfo.tzname(None)
+			dct['tzinfo'] = _timezone_name(obj.tzinfo)
 	elif isinstance(obj, timedelta):
 		if primitives:
 			return obj.total_seconds()
