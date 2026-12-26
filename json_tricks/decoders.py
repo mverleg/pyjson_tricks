@@ -233,7 +233,10 @@ def pandas_hook(dct):
 			raise NoPandasException('Trying to decode a map which appears to repr esent a pandas data structure, but pandas appears not to be installed.')
 		from numpy import dtype, array
 		meta = dct.pop('__pandas_dataframe__')
-		indx = dct.pop('index') if 'index' in dct else None
+		if 'index' in meta:
+			indx = meta['index']
+		else:
+			indx = dct.pop('index') if 'index' in dct else None
 		dtypes = dict((colname, dtype(tp)) for colname, tp in zip(meta['column_order'], meta['types']))
 		data = OrderedDict()
 		for name, col in dct.items():
