@@ -89,6 +89,33 @@ class SlotsABC(SlotsBase):
 		self.c = c
 
 
+class Point(SlotsStr):
+	__slots__ = ('x', 'y', 'optional', '__label')
+
+	def set_label(self, label):
+		self.__label = label
+
+	def get_label(self):
+		return self.__label
+
+
+class NamedPoint(Point):
+	__slots__ = ()
+
+
+def test_inherited_slots():
+	point = NamedPoint('origin')
+	point.x = point.y = 0
+	point.set_label('start')
+	decoded = loads(dumps(point))
+	assert (decoded.name, decoded.x, decoded.y) == ('origin', 0, 0)
+	assert decoded.get_label() == 'start'
+	assert not hasattr(decoded, 'optional')
+	assert loads(dumps(point, primitives=True)) == {
+		'name': 'origin', 'x': 0, 'y': 0, '_Point__label': 'start',
+	}
+
+
 def test_slots_weakref():
 	""" Issue with attrs library due to __weakref__ in __slots__ https://github.com/mverleg/pyjson_tricks/issues/82 """
 	class TestClass(object):
