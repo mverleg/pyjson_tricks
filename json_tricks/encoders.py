@@ -155,6 +155,7 @@ def noenum_instance_encode(obj, primitives=False):
 
 
 def _slot_names(obj):
+	shadowed = set()
 	for cls in type(obj).__mro__:
 		slots = vars(cls).get('__slots__', ())
 		if isinstance(slots, str):
@@ -167,7 +168,10 @@ def _slot_names(obj):
 				prefix = cls.__name__.lstrip('_')
 				if prefix:
 					slot = '_' + prefix + slot
-			yield slot
+			if slot not in shadowed:
+				yield slot
+		# A subclass may have replaced an inherited slot with a property.
+		shadowed.update(vars(cls))
 
 
 def class_instance_encode(obj, primitives=False):

@@ -116,6 +116,23 @@ def test_inherited_slots():
 	}
 
 
+class ComputedName(SlotsStr):
+	__slots__ = ('text',)
+
+	def __init__(self, text):
+		self.text = text
+
+	@property
+	def name(self):
+		return self.text.lower()
+
+
+def test_shadowed_slot():
+	obj = ComputedName('ABC')
+	assert loads(dumps(obj, primitives=True)) == {'text': 'ABC'}
+	assert loads(dumps(obj)).name == 'abc'
+
+
 def test_slots_weakref():
 	""" Issue with attrs library due to __weakref__ in __slots__ https://github.com/mverleg/pyjson_tricks/issues/82 """
 	class TestClass(object):
