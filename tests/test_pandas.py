@@ -68,3 +68,11 @@ def test_pandas_mixed_with_other_types():
 	assert mixed == back
 
 
+
+
+def test_pandas_dataframe_with_column_named_index():
+	df = DataFrame({'index': [10, 20], 'other': [1, 2]}, index=[5, 6])
+	back = loads(dumps(df))
+	assert df.equals(back)
+	assert list(back.index) == [5, 6]
+	assert list(back['index']) == [10, 20]
