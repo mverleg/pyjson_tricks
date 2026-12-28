@@ -153,6 +153,26 @@ def noenum_instance_encode(obj, primitives=False):
 	return obj
 
 
+def _slot_names(obj):
+	shadowed = set()
+	for cls in type(obj).__mro__:
+		slots = vars(cls).get('__slots__', ())
+		if isinstance(slots, str):
+			slots = [slots]
+		for slot in slots:
+			if slot in ('__dict__', '__weakref__'):
+				continue
+			# Private slot names are mangled using the declaring class.
+			if slot.startswith('__') and not slot.endswith('__'):
+				prefix = cls.__name__.lstrip('_')
+				if prefix:
+					slot = '_' + prefix + slot
+			if slot not in shadowed:
+				yield slot
+		# A subclass may have replaced an inherited slot with a property.
+		shadowed.update(vars(cls))
+
+
 def class_instance_encode(obj, primitives=False):
 	"""
 	Encodes a class instance to json. Note that it can only be recovered if the environment allows the class to be
@@ -186,16 +206,12 @@ def class_instance_encode(obj, primitives=False):
 				return hashodict((('__instance_type__', (mod, name)), ('attributes', attrs)))
 		dct = hashodict([('__instance_type__',(mod, name))])
 		if hasattr(obj, '__slots__'):
-			slots = obj.__slots__
-			if isinstance(slots, str):
-				slots = [slots]
 			dct['slots'] = hashodict([])
-			for s in slots:
-				if s == '__dict__':
-					continue
-				if s == '__weakref__':
-					continue
-				dct['slots'][s] = getattr(obj, s)
+			for slot in _slot_names(obj):
+				try:
+					dct['slots'][slot] = getattr(obj, slot)
+				except AttributeError:
+					pass  # A slot may be declared but not initialized.
 		if hasattr(obj, '__dict__'):
 			dct['attributes'] = hashodict(obj.__dict__)
 		if primitives:
