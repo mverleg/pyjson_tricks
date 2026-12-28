@@ -126,3 +126,44 @@ def test_after_dst_fold():
     assert back == after_dst
     assert back.tzinfo.zone == after_dst.tzinfo.zone
     assert back.utcoffset() == after_dst.utcoffset()
+
+
+FIXED_OFFSETS = [
+    timedelta(hours=3),
+    timedelta(hours=5, minutes=30),
+    -timedelta(hours=9, minutes=30),
+    timedelta(hours=1, seconds=15),
+    -timedelta(microseconds=1),
+    timedelta(hours=23, minutes=59),
+]
+
+
+@pytest.mark.parametrize('offset', FIXED_OFFSETS)
+def test_fixed_offset(offset):
+    tzinfo = timezone(offset)
+    original = datetime(2023, 10, 29, 2, 30, 0, 5, tzinfo=tzinfo)
+    restored = loads(dumps(original))
+    assert restored == original
+    assert restored.utcoffset() == offset
+    assert restored.replace(tzinfo=None) == original.replace(tzinfo=None)
+    assert loads(dumps(original.timetz())) == original.timetz()
+
+
+def test_fixed_offset_pytz():
+    original = datetime(2023, 10, 29, 2, 30, tzinfo=pytz.FixedOffset(90))
+    restored = loads(dumps(original))
+    assert restored == original
+    assert restored.utcoffset() == timedelta(minutes=90)
+
+
+def test_fixed_offset_with_custom_name():
+    # The name says nothing about the offset: pytz knows EST as UTC-05:00.
+    original = datetime(2023, 10, 29, 2, 30, tzinfo=timezone(timedelta(hours=10), 'EST'))
+    restored = loads(dumps(original))
+    assert restored == original
+    assert restored.utcoffset() == timedelta(hours=10)
+
+
+def test_load_fixed_offset_from_existing_json():
+    txt = '{"__datetime__": null, "year": 2023, "month": 10, "day": 29, "tzinfo": "UTC-03:00", "is_dst": false}'
+    assert loads(txt) == datetime(2023, 10, 29, tzinfo=timezone(-timedelta(hours=3)))

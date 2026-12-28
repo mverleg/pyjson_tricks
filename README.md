@@ -211,8 +211,9 @@ Date, time, datetime and timedelta objects are stored as dictionaries of
 "day", "hour", "millisecond" etc keys, for each nonzero property.
 
 Timezone name is also stored in case it is set, as is DST (thanks `eumir`).
-You'll need to have `pytz` installed to use timezone-aware date/times, 
-it's not needed for naive date/times.
+A fixed offset has no name and is stored like `UTC+03:00`.
+You'll need to have `pytz` installed to use date/times in a named timezone,
+it's not needed for fixed offsets and naive date/times.
 
 ``` javascript
 {
