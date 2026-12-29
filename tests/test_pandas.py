@@ -5,7 +5,8 @@ from collections import OrderedDict
 import pytest
 from numpy import float32, int64, linspace, isnan
 from numpy.testing import assert_equal
-from pandas import DataFrame, Series
+from pandas import DataFrame, Series, array, date_range
+from pandas.testing import assert_frame_equal, assert_series_equal
 from json_tricks import dumps, loads
 from tests.test_bare import nonpdata
 
@@ -109,3 +110,28 @@ def test_pandas_dataframe_with_ambiguous_column_keys(label):
 	df = DataFrame({label: [1], str(label): [2]})
 	with pytest.raises(ValueError, match='column'):
 		dumps(df)
+
+
+@pytest.mark.parametrize('column', (
+	Series(['a', 'b', 'a'], dtype='category'),
+	Series(array([1, None, 3], dtype='Int64')),
+	Series(array([True, None, False], dtype='boolean')),
+	Series(array(['a', None, 'c'], dtype='string')),
+	Series(['a', None, 'c']),
+	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo')),
+	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo').as_unit('us')),
+	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo').as_unit('ns')),
+	Series(date_range('2026-01-01 09:00', periods=3)),
+), ids=lambda column: str(column.dtype))
+def test_pandas_types(column):
+	column.name = 'col'
+	assert_series_equal(loads(dumps(column, allow_nan=True)), column)
+	df = DataFrame({'col': column.array, 'nr': [1, 2, 3]}, index=[5, 5, 7])
+	assert_frame_equal(loads(dumps(df, allow_nan=True)), df)
+
+
+@pytest.mark.parametrize('name', (None, 5, int64(7), 1.5, 'x'))
+def test_pandas_series_name(name):
+	back = loads(dumps(Series([1, 2], name=name)))
+	assert back.name == name
+	assert type(back.name) == type(getattr(name, 'item', lambda: name)())

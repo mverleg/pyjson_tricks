@@ -362,6 +362,13 @@ def _pandas_column_key(name, primitives):
 	return name
 
 
+def _pandas_series_name(name):
+	from numpy import bool_, floating, integer
+	if name is None or isinstance(name, (int, float, bool_, floating, integer)):
+		return name
+	return str(name)
+
+
 def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
 	if isinstance(obj, DataFrame):
@@ -389,7 +396,7 @@ def pandas_encode(obj, primitives=False):
 		repr = hashodict()
 		if not primitives:
 			repr['__pandas_series__'] = hashodict((
-				('name', str(obj.name)),
+				('name', _pandas_series_name(obj.name)),
 				('type', str(obj.dtype)),
 			))
 		repr['index'] = tuple(obj.index.values)

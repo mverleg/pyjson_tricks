@@ -243,6 +243,20 @@ def json_set_hook(dct):
 	return set((tuple(item) if isinstance(item, list) else item) for item in dct['__set__'])
 
 
+def _pandas_column(data, type_name):
+	"""
+	Restore the values of a DataFrame column or a Series, including pandas types like `category` or `Int64`.
+	"""
+	from pandas import DatetimeTZDtype, Series
+	from pandas.api.types import pandas_dtype
+	dtype = pandas_dtype(type_name)
+	if isinstance(dtype, DatetimeTZDtype):
+		# Values are stored in UTC, whichever timezone the column has.
+		utc = Series(data, dtype='datetime64[{}]'.format(dtype.unit)).dt.tz_localize('UTC')
+		return utc.dt.tz_convert(dtype.tz).array
+	return Series(data, dtype=dtype).array
+
+
 def pandas_hook(dct):
 	if not isinstance(dct, dict):
 		return dct
@@ -253,7 +267,6 @@ def pandas_hook(dct):
 			from pandas import DataFrame
 		except ImportError:
 			raise NoPandasException('Trying to decode a map which appears to repr esent a pandas data structure, but pandas appears not to be installed.')
-		from numpy import dtype, array
 		meta = dct.pop('__pandas_dataframe__')
 		if 'index' in meta:
 			indx = meta['index']
@@ -261,7 +274,7 @@ def pandas_hook(dct):
 			indx = dct.pop('index') if 'index' in dct else None
 		data = OrderedDict()
 		for name, tp in zip(meta['column_order'], meta['types']):
-			data[name] = array(dct[str(name)], dtype=dtype(tp))
+			data[name] = _pandas_column(dct[str(name)], tp)
 		return DataFrame(
 			data=data,
 			index=indx,
@@ -270,14 +283,12 @@ def pandas_hook(dct):
 		)
 	elif '__pandas_series__' in dct:
 		from pandas import Series
-		from pandas.api.types import pandas_dtype
 		meta = dct.pop('__pandas_series__')
 		indx = dct.pop('index') if 'index' in dct else None
 		return Series(
-			data=dct['data'],
+			data=_pandas_column(dct['data'], meta['type']),
 			index=indx,
 			name=meta['name'],
-			dtype=pandas_dtype(meta['type']),
 		)
 	return dct	# impossible
 
