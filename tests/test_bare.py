@@ -428,6 +428,12 @@ def test_complex_number():
 	assert obj == 4.2 + 3.7j
 
 
+def test_complex_infinity_and_negative_zero():
+	inf = float('inf')
+	for obj in (complex(1, inf), complex(inf, 1), complex(-inf, -inf), complex(-0.0, 1), complex(0.0, -0.0)):
+		assert repr(loads(dumps(obj, allow_nan=True))) == repr(obj)
+
+
 def test_float_precision():
 	json = dumps([pi])
 	back = loads(json)
@@ -444,6 +450,11 @@ def test_set():
 	back = loads(json)
 	assert isinstance(back[0]['set'], list)
 	assert setdata[0]['set'] == set(tuple(q) if isinstance(q, list) else q for q in back[0]['set'])
+
+
+def test_set_with_nested_tuples():
+	original = {((1, 2), 3), (4, (5, (6, 'a'))), ()}
+	assert loads(dumps(original)) == original
 
 
 def test_special_nr_parsing():
