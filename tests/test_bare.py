@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from collections import OrderedDict
-from datetime import datetime, time, date, timedelta
+from datetime import datetime, time, date, timedelta, timezone
 from decimal import Decimal
 from fractions import Fraction
 from functools import partial
@@ -751,3 +751,9 @@ def test_bytes_primitive_repr():
 	bck = loads(json)
 	assert inp == bck
 
+
+def test_fixed_offset():
+	original = datetime(2023, 10, 29, 2, 30, tzinfo=timezone(timedelta(hours=3)))
+	restored = loads(dumps(original))
+	assert restored == original
+	assert restored.utcoffset() == timedelta(hours=3)
