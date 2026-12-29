@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 
 from collections import OrderedDict
-from numpy import linspace, isnan
+import pytest
+from numpy import float32, int64, linspace, isnan
 from numpy.testing import assert_equal
 from pandas import DataFrame, Series
 from json_tricks import dumps, loads
@@ -76,3 +77,35 @@ def test_pandas_dataframe_with_column_named_index():
 	assert df.equals(back)
 	assert list(back.index) == [5, 6]
 	assert list(back['index']) == [10, 20]
+
+
+def test_pandas_dataframe_with_default_columns():
+	df = DataFrame([[1, 2], [3, 4]])
+	assert df.equals(loads(dumps(df)))
+
+
+def test_pandas_dataframe_with_integer_and_string_columns():
+	df = DataFrame({7: [1, 2], 'index': [3, 4], -2: [0.5, 1.5]}, index=[5, 6])
+	back = loads(dumps(df, sort_keys=True))
+	assert df.equals(back)
+	assert list(back.columns) == [7, 'index', -2]
+
+
+@pytest.mark.parametrize('label', (int64(7), 1.5, float32(1.2), None))
+def test_pandas_dataframe_with_scalar_column(label):
+	df = DataFrame({label: [1], 'other': [2], 42: [3]})
+	assert df.equals(loads(dumps(df, sort_keys=True)))
+
+
+def test_pandas_dataframe_with_sorted_primitive_keys():
+	df = DataFrame([[1, 2], [3, 4]])
+	assert loads(dumps(df, primitives=True, sort_keys=True)) == {'0': [1, 3], '1': [2, 4], 'index': [0, 1]}
+	df = DataFrame({True: [1], None: [2], 'other': [3]})
+	assert loads(dumps(df, primitives=True, sort_keys=True)) == {'true': [1], 'null': [2], 'other': [3], 'index': [0]}
+
+
+@pytest.mark.parametrize('label', (1, 1.5))
+def test_pandas_dataframe_with_ambiguous_column_keys(label):
+	df = DataFrame({label: [1], str(label): [2]})
+	with pytest.raises(ValueError, match='column'):
+		dumps(df)

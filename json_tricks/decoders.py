@@ -259,10 +259,9 @@ def pandas_hook(dct):
 			indx = meta['index']
 		else:
 			indx = dct.pop('index') if 'index' in dct else None
-		dtypes = dict((colname, dtype(tp)) for colname, tp in zip(meta['column_order'], meta['types']))
 		data = OrderedDict()
-		for name, col in dct.items():
-			data[name] = array(col, dtype=dtypes[name])
+		for name, tp in zip(meta['column_order'], meta['types']):
+			data[name] = array(dct[str(name)], dtype=dtype(tp))
 		return DataFrame(
 			data=data,
 			index=indx,
