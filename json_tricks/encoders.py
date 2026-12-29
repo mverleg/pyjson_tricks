@@ -343,6 +343,16 @@ def json_set_encode(obj, primitives=False):
 	return obj
 
 
+def _pandas_column_key(name, primitives):
+	from numpy import bool_, floating, integer
+	if isinstance(name, (bool_, floating, integer)):
+		name = name.item()
+	if name is None or isinstance(name, (int, float)):
+		# Preserve JSON's true/false/null spelling without column metadata.
+		return JSONEncoder().encode(name) if primitives else str(name)
+	return name
+
+
 def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
 	if isinstance(obj, DataFrame):
@@ -361,7 +371,7 @@ def pandas_encode(obj, primitives=False):
 			repr['index'] = tuple(obj.index.values)
 		for k, name in enumerate(columns):
 			# JSON object keys are strings; keep the original labels in column_order.
-			key = str(name) if not primitives and isinstance(name, int) else name
+			key = _pandas_column_key(name, primitives)
 			if not primitives and key in repr:
 				raise ValueError('Duplicate DataFrame column key: {}'.format(key))
 			repr[key] = tuple(obj.iloc[:, k].values)
