@@ -2,9 +2,10 @@ import sys
 import warnings
 from base64 import standard_b64decode
 from collections import OrderedDict
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from decimal import Decimal
 from fractions import Fraction
+from re import compile as re_compile
 
 from json_tricks import NoEnumException, NoPandasException, NoNumpyException
 from .utils import ClassInstanceHookBase, nested_index, str_type, gzip_decompress, filtered_wrapper
@@ -47,6 +48,22 @@ class TricksPairHook(object):
 		return map
 
 
+# How `datetime.timezone` names a fixed offset, e.g. `UTC+03:00`.
+_UTC_OFFSET = re_compile(r'UTC([+-])(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{6}))?)?')
+
+
+def _fixed_timezone(name):
+	"""
+	Return the timezone for a fixed offset like `UTC+03:00`, or None if `name` is not an offset.
+	"""
+	match = _UTC_OFFSET.fullmatch(name or '')
+	if not match:
+		return None
+	hours, minutes, seconds, microseconds = (int(part or 0) for part in match.groups()[1:])
+	offset = timedelta(hours=hours, minutes=minutes, seconds=seconds, microseconds=microseconds)
+	return timezone(-offset if match.group(1) == '-' else offset)
+
+
 def json_date_time_hook(dct):
 	"""
 	Return an encoded date, time, datetime or timedelta to it's python representation, including optional timezone.
@@ -57,6 +74,9 @@ def json_date_time_hook(dct):
 	def get_tz(dct):
 		if not 'tzinfo' in dct:
 			return None
+		fixed = _fixed_timezone(dct['tzinfo'])
+		if fixed is not None:
+			return fixed
 		try:
 			import pytz
 		except ImportError as err:
@@ -80,6 +100,8 @@ def json_date_time_hook(dct):
 			microsecond=dct.get('microsecond', 0))
 		if tzinfo is None:
 			return dt
+		if isinstance(tzinfo, timezone):
+			return dt.replace(tzinfo=tzinfo)
 		return tzinfo.localize(dt, is_dst=dct.get('is_dst', None))
 	elif '__timedelta__' in dct:
 		return timedelta(days=dct.get('days', 0), seconds=dct.get('seconds', 0),
