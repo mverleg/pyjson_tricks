@@ -347,10 +347,11 @@ def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
 	if isinstance(obj, DataFrame):
 		repr = hashodict()
-		index_in_meta = not primitives and 'index' in obj.columns.values
+		columns = tuple(obj.columns)
+		index_in_meta = not primitives and 'index' in columns
 		if not primitives:
 			repr['__pandas_dataframe__'] = hashodict((
-				('column_order', tuple(obj.columns.values)),
+				('column_order', columns),
 				('types', tuple(str(dt) for dt in obj.dtypes)),
 			))
 			if index_in_meta:
@@ -358,8 +359,12 @@ def pandas_encode(obj, primitives=False):
 				repr['__pandas_dataframe__']['index'] = tuple(obj.index.values)
 		if not index_in_meta:
 			repr['index'] = tuple(obj.index.values)
-		for k, name in enumerate(obj.columns.values):
-			repr[name] = tuple(obj.iloc[:, k].values)
+		for k, name in enumerate(columns):
+			# JSON object keys are strings; keep the original labels in column_order.
+			key = str(name) if not primitives and isinstance(name, int) else name
+			if not primitives and key in repr:
+				raise ValueError('Duplicate DataFrame column key: {}'.format(key))
+			repr[key] = tuple(obj.iloc[:, k].values)
 		return repr
 	if isinstance(obj, Series):
 		repr = hashodict()

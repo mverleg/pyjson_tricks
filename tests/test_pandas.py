@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from collections import OrderedDict
+import pytest
 from numpy import linspace, isnan
 from numpy.testing import assert_equal
 from pandas import DataFrame, Series
@@ -76,3 +77,21 @@ def test_pandas_dataframe_with_column_named_index():
 	assert df.equals(back)
 	assert list(back.index) == [5, 6]
 	assert list(back['index']) == [10, 20]
+
+
+def test_pandas_dataframe_with_default_columns():
+	df = DataFrame([[1, 2], [3, 4]])
+	assert df.equals(loads(dumps(df)))
+
+
+def test_pandas_dataframe_with_integer_and_string_columns():
+	df = DataFrame({7: [1, 2], 'index': [3, 4], -2: [0.5, 1.5]}, index=[5, 6])
+	back = loads(dumps(df, sort_keys=True))
+	assert df.equals(back)
+	assert list(back.columns) == [7, 'index', -2]
+
+
+def test_pandas_dataframe_with_ambiguous_column_keys():
+	df = DataFrame({1: [1], '1': [2]})
+	with pytest.raises(ValueError, match='column'):
+		dumps(df)
