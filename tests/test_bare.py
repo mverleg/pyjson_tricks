@@ -159,6 +159,13 @@ def test_strip_comments():
 	assert valid == test_json_without_comments.replace('#', '//')
 
 
+def test_comments_preserve_unicode_separators():
+	text = u'one\u0085two\u2028three\u2029four'
+	for newline in ('\n', '\r\n', '\r'):
+		source = '[ // first line' + newline + '"' + text + '" # last value' + newline + ']'
+		assert loads(source, ignore_comments=True) == [text]
+
+
 def test_ignore_comments_deprecation():
 	# https://github.com/mverleg/pyjson_tricks/issues/74
 

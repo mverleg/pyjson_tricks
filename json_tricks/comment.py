@@ -22,7 +22,9 @@ def strip_comments(string, comment_symbols=frozenset(('#', '//'))):
 	:param comment_symbols: Iterable of symbols that start a line comment (default # or //).
 	:return: The string with the comments removed.
 	"""
-	lines = string.splitlines()
+	# Unlike splitlines(), only split on JSON line endings: e.g. U+2028 can occur inside strings.
+	string = string.replace('\r\n', '\n').replace('\r', '\n')
+	lines = string.removesuffix('\n').split('\n')
 	for k in range(len(lines)):
 		for symbol in comment_symbols:
 			lines[k] = strip_comment_line_with_symbol(lines[k], start=symbol)
