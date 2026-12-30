@@ -376,9 +376,12 @@ def _pandas_series_name(name):
 
 
 def _check_pandas_dtypes(dtypes):
-	from pandas import CategoricalDtype, PeriodDtype
+	from pandas import CategoricalDtype, Period, PeriodDtype
 	for dtype in dtypes:
 		values = dtype.categories.dtype if isinstance(dtype, CategoricalDtype) else dtype
+		if isinstance(dtype, CategoricalDtype) and values == object:
+			if any(isinstance(value, Period) for value in dtype.categories):
+				raise TypeError('pandas categories with periods could not be encoded, their values would be lost')
 		if isinstance(values, PeriodDtype):
 			raise TypeError('pandas data of type {} could not be encoded, its values would be lost'.format(values))
 
@@ -407,6 +410,14 @@ def _pandas_categories(dtype):
 	))
 
 
+def _pandas_values(column, primitives):
+	from pandas import CategoricalDtype, DatetimeTZDtype
+	if not primitives and isinstance(column.dtype, CategoricalDtype):
+		if isinstance(column.dtype.categories.dtype, DatetimeTZDtype):
+			return tuple(column.astype(column.dtype.categories.dtype).values)
+	return tuple(column.values)
+
+
 def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
 	if isinstance(obj, (DataFrame, Series)) and not primitives:
@@ -433,7 +444,7 @@ def pandas_encode(obj, primitives=False):
 			key = _pandas_column_key(name, primitives)
 			if not primitives and key in repr:
 				raise ValueError('Duplicate DataFrame column key: {}'.format(key))
-			repr[key] = tuple(obj.iloc[:, k].values)
+			repr[key] = _pandas_values(obj.iloc[:, k], primitives)
 		return repr
 	if isinstance(obj, Series):
 		repr = hashodict()
@@ -446,7 +457,7 @@ def pandas_encode(obj, primitives=False):
 			if categories:
 				repr['__pandas_series__']['categories'] = categories
 		repr['index'] = tuple(obj.index.values)
-		repr['data'] = tuple(obj.values)
+		repr['data'] = _pandas_values(obj, primitives)
 		return repr
 	return obj
 

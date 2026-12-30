@@ -261,6 +261,8 @@ def _pandas_column(data, type_name, categories=None):
 		# Files from older versions don't have the categories.
 		values = _pandas_column(categories['values'], categories['type'])
 		dtype = CategoricalDtype(values, ordered=categories['ordered'])
+		if isinstance(values.dtype, DatetimeTZDtype) and not any(getattr(value, 'tzinfo', None) for value in data):
+			data = _pandas_column(data, categories['type'])
 	if isinstance(dtype, PeriodDtype):
 		raise TypeError('Cannot load pandas data of type {}, the values were not stored'.format(type_name))
 	if isinstance(dtype, DatetimeTZDtype):
