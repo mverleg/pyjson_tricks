@@ -369,8 +369,18 @@ def _pandas_series_name(name):
 	return str(name)
 
 
+def _check_pandas_dtypes(dtypes):
+	from pandas import CategoricalDtype, PeriodDtype
+	for dtype in dtypes:
+		values = dtype.categories.dtype if isinstance(dtype, CategoricalDtype) else dtype
+		if isinstance(values, PeriodDtype):
+			raise TypeError('pandas data of type {} could not be encoded, its values would be lost'.format(values))
+
+
 def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
+	if isinstance(obj, (DataFrame, Series)) and not primitives:
+		_check_pandas_dtypes(obj.dtypes if isinstance(obj, DataFrame) else (obj.dtype,))
 	if isinstance(obj, DataFrame):
 		repr = hashodict()
 		columns = tuple(obj.columns)

@@ -5,7 +5,7 @@ from collections import OrderedDict
 import pytest
 from numpy import float32, int64, linspace, isnan
 from numpy.testing import assert_equal
-from pandas import DataFrame, Series, array, date_range
+from pandas import DataFrame, Series, array, date_range, period_range
 from pandas.testing import assert_frame_equal, assert_series_equal
 from json_tricks import dumps, loads
 from tests.test_bare import nonpdata
@@ -118,7 +118,6 @@ def test_pandas_dataframe_with_ambiguous_column_keys(label):
 	Series(array([True, None, False], dtype='boolean')),
 	Series(array(['a', None, 'c'], dtype='string')),
 	Series(['a', None, 'c']),
-	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo')),
 	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo').as_unit('us')),
 	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo').as_unit('ns')),
 	Series(date_range('2026-01-01 09:00', periods=3)),
@@ -135,3 +134,29 @@ def test_pandas_series_name(name):
 	back = loads(dumps(Series([1, 2], name=name)))
 	assert back.name == name
 	assert type(back.name) == type(getattr(name, 'item', lambda: name)())
+
+
+@pytest.mark.parametrize('values', (['a', 'b'], ['a', None], ['a', 1]))
+def test_pandas_object_series(values):
+	series = Series(values, dtype=object)
+	back = loads(dumps(series))
+	assert_series_equal(back, series)
+	assert list(back) == values
+
+
+@pytest.mark.parametrize('dtype', ('period[M]', 'category'))
+def test_pandas_period_raises(dtype):
+	series = Series(period_range('2026-01', periods=2, freq='M')).astype(dtype)
+	with pytest.raises(TypeError, match='period'):
+		dumps(series)
+	with pytest.raises(TypeError, match='period'):
+		dumps(DataFrame({'col': series}))
+
+
+@pytest.mark.parametrize('txt', (
+	'{"__pandas_series__": {"name": "x", "type": "period[M]"}, "index": [0], "data": [null]}',
+	'{"__pandas_dataframe__": {"column_order": ["x"], "types": ["period[M]"]}, "index": [0], "x": [null]}',
+))
+def test_pandas_stored_period_raises(txt):
+	with pytest.raises(TypeError, match='period'):
+		loads(txt)

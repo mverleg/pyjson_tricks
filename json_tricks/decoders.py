@@ -247,9 +247,11 @@ def _pandas_column(data, type_name):
 	"""
 	Restore the values of a DataFrame column or a Series, including pandas types like `category` or `Int64`.
 	"""
-	from pandas import DatetimeTZDtype, Series
+	from pandas import DatetimeTZDtype, PeriodDtype, Series
 	from pandas.api.types import pandas_dtype
 	dtype = pandas_dtype(type_name)
+	if isinstance(dtype, PeriodDtype):
+		raise TypeError('Cannot load pandas data of type {}, the values were not stored'.format(type_name))
 	if isinstance(dtype, DatetimeTZDtype):
 		# Values are stored in UTC, whichever timezone the column has.
 		utc = Series(data, dtype='datetime64[{}]'.format(dtype.unit)).dt.tz_localize('UTC')
@@ -283,12 +285,14 @@ def pandas_hook(dct):
 		)
 	elif '__pandas_series__' in dct:
 		from pandas import Series
+		from pandas.api.types import pandas_dtype
 		meta = dct.pop('__pandas_series__')
 		indx = dct.pop('index') if 'index' in dct else None
 		return Series(
 			data=_pandas_column(dct['data'], meta['type']),
 			index=indx,
 			name=meta['name'],
+			dtype=pandas_dtype(meta['type']),
 		)
 	return dct	# impossible
 
