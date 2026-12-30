@@ -109,6 +109,14 @@ def test_zoneinfo_time():
     assert restored.replace(tzinfo=None) == original.replace(tzinfo=None)
 
 
+def test_localized_fold_round_trip():
+    zone = pytz.timezone('America/New_York')
+    original = zone.localize(datetime(2025, 11, 2, 1, 30), is_dst=False).replace(fold=1)
+    restored = loads(dumps(original))
+    assert restored.utcoffset() == original.utcoffset()
+    assert restored.fold == original.fold
+
+
 def test_before_dst_fold():
     # issue #89
     before_dst = datetime(2023, 10, 29, 0, 30, 0, 0, pytz.UTC) \

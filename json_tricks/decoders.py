@@ -92,17 +92,18 @@ def json_date_time_hook(dct):
 	elif '__time__' in dct:
 		tzinfo = get_tz(dct)
 		return time(hour=dct.get('hour', 0), minute=dct.get('minute', 0), second=dct.get('second', 0),
-			microsecond=dct.get('microsecond', 0), tzinfo=tzinfo)
+			microsecond=dct.get('microsecond', 0), tzinfo=tzinfo, fold=dct.get('fold', 0))
 	elif '__datetime__' in dct:
 		tzinfo = get_tz(dct)
 		dt = datetime(year=dct.get('year', 0), month=dct.get('month', 0), day=dct.get('day', 0),
 			hour=dct.get('hour', 0), minute=dct.get('minute', 0), second=dct.get('second', 0),
-			microsecond=dct.get('microsecond', 0))
+			microsecond=dct.get('microsecond', 0), fold=dct.get('fold', 0))
 		if tzinfo is None:
 			return dt
 		if isinstance(tzinfo, timezone):
 			return dt.replace(tzinfo=tzinfo)
-		return tzinfo.localize(dt, is_dst=dct.get('is_dst', None))
+		localized = tzinfo.localize(dt, is_dst=dct.get('is_dst', None))
+		return localized.replace(fold=dt.fold)
 	elif '__timedelta__' in dct:
 		return timedelta(days=dct.get('days', 0), seconds=dct.get('seconds', 0),
 			microseconds=dct.get('microseconds', 0))
