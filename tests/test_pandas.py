@@ -149,7 +149,7 @@ def test_pandas_object_series(values):
 	Categorical(['b', 'a', 'b'], categories=['b', 'a', 'z']),
 	Categorical([3, 1, 3], categories=[3, 2, 1], ordered=True),
 	Categorical([None, None, None], categories=['a']),
-	Categorical(date_range('2026-01-01', periods=3, tz='Asia/Tokyo'), ordered=True),
+	Categorical(date_range('2026-01-01', periods=3), ordered=True),
 ), ids=('ordered', 'unordered', 'numbers', 'empty', 'dates'))
 def test_pandas_categories(values):
 	series = Series(values, name='col')
@@ -158,6 +158,12 @@ def test_pandas_categories(values):
 	back = loads(dumps(df, allow_nan=True))
 	assert_frame_equal(back, df)
 	assert_frame_equal(back.sort_values('col'), df.sort_values('col'))
+
+
+def test_pandas_categories_with_timezone():
+	pytest.importorskip('pytz')
+	series = Series(Categorical(date_range('2026-01-01', periods=3, tz='Asia/Tokyo'), ordered=True))
+	assert_series_equal(loads(dumps(series)), series)
 
 
 @pytest.mark.parametrize('values', (
