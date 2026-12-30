@@ -3,7 +3,7 @@
 
 from collections import OrderedDict
 import pytest
-from numpy import float32, int64, linspace, isnan
+from numpy import float32, int64, longdouble, linspace, isnan
 from numpy.testing import assert_equal
 from pandas import Categorical, DataFrame, Series, array, date_range, period_range, to_datetime, to_timedelta
 from pandas.testing import assert_frame_equal, assert_series_equal
@@ -166,6 +166,15 @@ def test_pandas_categories_with_timezone():
 	assert_series_equal(loads(dumps(series)), series)
 
 
+def test_pandas_categories_with_unparsable_type_raise():
+	pytz = pytest.importorskip('pytz')
+	series = Series(date_range('2026-01-01', periods=2, tz=pytz.FixedOffset(180))).astype('category')
+	with pytest.raises(TypeError, match='FixedOffset'):
+		dumps(series)
+	with pytest.raises(TypeError, match='FixedOffset'):
+		dumps(DataFrame({'col': series}))
+
+
 @pytest.mark.parametrize('values', (
 	to_datetime([1, 2000], unit='ns'),
 	to_timedelta([1, 2000], unit='ns'),
@@ -183,6 +192,11 @@ def test_pandas_stored_without_categories():
 @pytest.mark.parametrize('name', (float('nan'), float('inf'), -float('inf')))
 def test_pandas_not_finite_series_name(name):
 	assert loads(dumps(Series([1, 2], name=name))).name == str(name)
+
+
+def test_pandas_large_series_names():
+	assert loads(dumps(Series([1, 2], name=10**400))).name == 10**400
+	assert loads(dumps(Series([1, 2], name=longdouble(1.5)))).name == str(longdouble(1.5))
 
 
 @pytest.mark.parametrize('dtype', ('period[M]', 'category'))

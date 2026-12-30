@@ -363,8 +363,12 @@ def _pandas_column_key(name, primitives):
 
 
 def _pandas_series_name(name):
-	from numpy import bool_, floating, integer, isfinite
-	if name is None or (isinstance(name, (int, float, bool_, floating, integer)) and isfinite(float(name))):
+	from math import isfinite
+	from numpy import bool_, floating, integer
+	if isinstance(name, (bool_, floating, integer)):
+		# A `longdouble` stays as it is, so it is stored as text.
+		name = name.item()
+	if name is None or isinstance(name, int) or (isinstance(name, float) and isfinite(name)):
 		return name
 	return str(name)
 
@@ -382,15 +386,21 @@ def _pandas_categories(dtype):
 	Describe the categories of a categorical column, `None` for other columns.
 	"""
 	from pandas import CategoricalDtype
+	from pandas.api.types import pandas_dtype
 	if not isinstance(dtype, CategoricalDtype):
 		return None
+	type_name = str(dtype.categories.dtype)
+	try:
+		pandas_dtype(type_name)
+	except TypeError:
+		raise TypeError('pandas categories of type {} could not be encoded, the type could not be loaded'.format(type_name))
 	nanoseconds = getattr(dtype.categories, 'nanosecond', getattr(dtype.categories, 'nanoseconds', None))
 	if nanoseconds is not None and (nanoseconds != 0).any():
 		# The values are stored in microseconds, so they would not match their category.
 		raise ValueError('pandas categories with nanoseconds could not be encoded, their values would be lost')
 	return hashodict((
 		('values', tuple(dtype.categories.values)),
-		('type', str(dtype.categories.dtype)),
+		('type', type_name),
 		('ordered', bool(dtype.ordered)),
 	))
 
