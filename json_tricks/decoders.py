@@ -122,7 +122,7 @@ def json_complex_hook(dct):
 		return dct
 	parts = dct['__complex__']
 	assert len(parts) == 2
-	return parts[0] + parts[1] * 1j
+	return complex(parts[0], parts[1])
 
 
 def json_bytes_hook(dct):
@@ -232,6 +232,12 @@ class ClassInstanceHook(ClassInstanceHookBase):
 		return obj
 
 
+def _lists_to_tuples(item):
+	if isinstance(item, list):
+		return tuple(_lists_to_tuples(value) for value in item)
+	return item
+
+
 def json_set_hook(dct):
 	"""
 	Return an encoded set to it's python representation.
@@ -240,7 +246,7 @@ def json_set_hook(dct):
 		return dct
 	if '__set__' not in dct:
 		return dct
-	return set((tuple(item) if isinstance(item, list) else item) for item in dct['__set__'])
+	return set(_lists_to_tuples(item) for item in dct['__set__'])
 
 
 def pandas_hook(dct):
