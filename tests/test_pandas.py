@@ -3,9 +3,10 @@
 
 from collections import OrderedDict
 import pytest
-from numpy import float32, int64, linspace, isnan
+from numpy import float32, int64, longdouble, linspace, isnan
 from numpy.testing import assert_equal
-from pandas import DataFrame, Series
+from pandas import Categorical, DataFrame, Series, array, date_range, period_range, to_datetime, to_timedelta
+from pandas.testing import assert_frame_equal, assert_series_equal
 from json_tricks import dumps, loads
 from tests.test_bare import nonpdata
 
@@ -109,3 +110,108 @@ def test_pandas_dataframe_with_ambiguous_column_keys(label):
 	df = DataFrame({label: [1], str(label): [2]})
 	with pytest.raises(ValueError, match='column'):
 		dumps(df)
+
+
+@pytest.mark.parametrize('column', (
+	Series(['a', 'b', 'a'], dtype='category'),
+	Series(array([1, None, 3], dtype='Int64')),
+	Series(array([True, None, False], dtype='boolean')),
+	Series(array(['a', None, 'c'], dtype='string')),
+	Series(['a', None, 'c']),
+	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo').as_unit('us')),
+	Series(date_range('2026-01-01 09:00', periods=3, tz='Asia/Tokyo').as_unit('ns')),
+	Series(date_range('2026-01-01 09:00', periods=3)),
+), ids=lambda column: str(column.dtype))
+def test_pandas_types(column):
+	column.name = 'col'
+	assert_series_equal(loads(dumps(column, allow_nan=True)), column)
+	df = DataFrame({'col': column.array, 'nr': [1, 2, 3]}, index=[5, 5, 7])
+	assert_frame_equal(loads(dumps(df, allow_nan=True)), df)
+
+
+@pytest.mark.parametrize('name', (None, 5, int64(7), 1.5, 'x'))
+def test_pandas_series_name(name):
+	back = loads(dumps(Series([1, 2], name=name)))
+	assert back.name == name
+	assert type(back.name) == type(getattr(name, 'item', lambda: name)())
+
+
+@pytest.mark.parametrize('values', (['a', 'b'], ['a', None], ['a', 1]))
+def test_pandas_object_series(values):
+	series = Series(values, dtype=object)
+	back = loads(dumps(series))
+	assert_series_equal(back, series)
+	assert list(back) == values
+
+
+@pytest.mark.parametrize('values', (
+	Categorical(['small', 'large', None], categories=['small', 'medium', 'large'], ordered=True),
+	Categorical(['b', 'a', 'b'], categories=['b', 'a', 'z']),
+	Categorical([3, 1, 3], categories=[3, 2, 1], ordered=True),
+	Categorical([None, None, None], categories=['a']),
+	Categorical(date_range('2026-01-01', periods=3), ordered=True),
+), ids=('ordered', 'unordered', 'numbers', 'empty', 'dates'))
+def test_pandas_categories(values):
+	series = Series(values, name='col')
+	assert_series_equal(loads(dumps(series, allow_nan=True)), series)
+	df = DataFrame({'col': values, 'nr': [1, 2, 3], 'other': Categorical(['y', 'x', 'y'])})
+	back = loads(dumps(df, allow_nan=True))
+	assert_frame_equal(back, df)
+	assert_frame_equal(back.sort_values('col'), df.sort_values('col'))
+
+
+def test_pandas_categories_with_timezone():
+	pytest.importorskip('pytz')
+	series = Series(Categorical(date_range('2026-01-01', periods=3, tz='Asia/Tokyo'), ordered=True))
+	assert_series_equal(loads(dumps(series)), series)
+
+
+def test_pandas_categories_with_unparsable_type_raise():
+	pytz = pytest.importorskip('pytz')
+	series = Series(date_range('2026-01-01', periods=2, tz=pytz.FixedOffset(180))).astype('category')
+	with pytest.raises(TypeError, match='FixedOffset'):
+		dumps(series)
+	with pytest.raises(TypeError, match='FixedOffset'):
+		dumps(DataFrame({'col': series}))
+
+
+@pytest.mark.parametrize('values', (
+	to_datetime([1, 2000], unit='ns'),
+	to_timedelta([1, 2000], unit='ns'),
+), ids=('datetime', 'timedelta'))
+def test_pandas_categories_with_nanoseconds_raise(values):
+	with pytest.raises(ValueError, match='nanoseconds'):
+		dumps(Series(Categorical(values)))
+
+
+def test_pandas_stored_without_categories():
+	series = loads('{"__pandas_series__": {"name": "x", "type": "category"}, "index": [0, 1], "data": ["b", "a"]}')
+	assert_series_equal(series, Series(['b', 'a'], name='x', dtype='category'))
+
+
+@pytest.mark.parametrize('name', (float('nan'), float('inf'), -float('inf')))
+def test_pandas_not_finite_series_name(name):
+	assert loads(dumps(Series([1, 2], name=name))).name == str(name)
+
+
+def test_pandas_large_series_names():
+	assert loads(dumps(Series([1, 2], name=10**400))).name == 10**400
+	assert loads(dumps(Series([1, 2], name=longdouble(1.5)))).name == str(longdouble(1.5))
+
+
+@pytest.mark.parametrize('dtype', ('period[M]', 'category'))
+def test_pandas_period_raises(dtype):
+	series = Series(period_range('2026-01', periods=2, freq='M')).astype(dtype)
+	with pytest.raises(TypeError, match='period'):
+		dumps(series)
+	with pytest.raises(TypeError, match='period'):
+		dumps(DataFrame({'col': series}))
+
+
+@pytest.mark.parametrize('txt', (
+	'{"__pandas_series__": {"name": "x", "type": "period[M]"}, "index": [0], "data": [null]}',
+	'{"__pandas_dataframe__": {"column_order": ["x"], "types": ["period[M]"]}, "index": [0], "x": [null]}',
+))
+def test_pandas_stored_period_raises(txt):
+	with pytest.raises(TypeError, match='period'):
+		loads(txt)

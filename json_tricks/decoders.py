@@ -250,6 +250,26 @@ def json_set_hook(dct):
 	return set(_lists_to_tuples(item) for item in dct['__set__'])
 
 
+def _pandas_column(data, type_name, categories=None):
+	"""
+	Restore the values of a DataFrame column or a Series, including pandas types like `category` or `Int64`.
+	"""
+	from pandas import CategoricalDtype, DatetimeTZDtype, PeriodDtype, Series
+	from pandas.api.types import pandas_dtype
+	dtype = pandas_dtype(type_name)
+	if categories is not None:
+		# Files from older versions don't have the categories.
+		values = _pandas_column(categories['values'], categories['type'])
+		dtype = CategoricalDtype(values, ordered=categories['ordered'])
+	if isinstance(dtype, PeriodDtype):
+		raise TypeError('Cannot load pandas data of type {}, the values were not stored'.format(type_name))
+	if isinstance(dtype, DatetimeTZDtype):
+		# Values are stored in UTC, whichever timezone the column has.
+		utc = Series(data, dtype='datetime64[{}]'.format(dtype.unit)).dt.tz_localize('UTC')
+		return utc.dt.tz_convert(dtype.tz).array
+	return Series(data, dtype=dtype).array
+
+
 def pandas_hook(dct):
 	if not isinstance(dct, dict):
 		return dct
@@ -260,15 +280,15 @@ def pandas_hook(dct):
 			from pandas import DataFrame
 		except ImportError:
 			raise NoPandasException('Trying to decode a map which appears to repr esent a pandas data structure, but pandas appears not to be installed.')
-		from numpy import dtype, array
 		meta = dct.pop('__pandas_dataframe__')
 		if 'index' in meta:
 			indx = meta['index']
 		else:
 			indx = dct.pop('index') if 'index' in dct else None
 		data = OrderedDict()
-		for name, tp in zip(meta['column_order'], meta['types']):
-			data[name] = array(dct[str(name)], dtype=dtype(tp))
+		categories = meta.get('categories', (None,) * len(meta['types']))
+		for name, tp, cats in zip(meta['column_order'], meta['types'], categories):
+			data[name] = _pandas_column(dct[str(name)], tp, cats)
 		return DataFrame(
 			data=data,
 			index=indx,
@@ -280,11 +300,12 @@ def pandas_hook(dct):
 		from pandas.api.types import pandas_dtype
 		meta = dct.pop('__pandas_series__')
 		indx = dct.pop('index') if 'index' in dct else None
+		data = _pandas_column(dct['data'], meta['type'], meta.get('categories'))
 		return Series(
-			data=dct['data'],
+			data=data,
 			index=indx,
 			name=meta['name'],
-			dtype=pandas_dtype(meta['type']),
+			dtype=data.dtype if 'categories' in meta else pandas_dtype(meta['type']),
 		)
 	return dct	# impossible
 

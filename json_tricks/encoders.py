@@ -364,8 +364,53 @@ def _pandas_column_key(name, primitives):
 	return name
 
 
+def _pandas_series_name(name):
+	from math import isfinite
+	from numpy import bool_, floating, integer
+	if isinstance(name, (bool_, floating, integer)):
+		# A `longdouble` stays as it is, so it is stored as text.
+		name = name.item()
+	if name is None or isinstance(name, int) or (isinstance(name, float) and isfinite(name)):
+		return name
+	return str(name)
+
+
+def _check_pandas_dtypes(dtypes):
+	from pandas import CategoricalDtype, PeriodDtype
+	for dtype in dtypes:
+		values = dtype.categories.dtype if isinstance(dtype, CategoricalDtype) else dtype
+		if isinstance(values, PeriodDtype):
+			raise TypeError('pandas data of type {} could not be encoded, its values would be lost'.format(values))
+
+
+def _pandas_categories(dtype):
+	"""
+	Describe the categories of a categorical column, `None` for other columns.
+	"""
+	from pandas import CategoricalDtype
+	from pandas.api.types import pandas_dtype
+	if not isinstance(dtype, CategoricalDtype):
+		return None
+	type_name = str(dtype.categories.dtype)
+	try:
+		pandas_dtype(type_name)
+	except TypeError:
+		raise TypeError('pandas categories of type {} could not be encoded, the type could not be loaded'.format(type_name))
+	nanoseconds = getattr(dtype.categories, 'nanosecond', getattr(dtype.categories, 'nanoseconds', None))
+	if nanoseconds is not None and (nanoseconds != 0).any():
+		# The values are stored in microseconds, so they would not match their category.
+		raise ValueError('pandas categories with nanoseconds could not be encoded, their values would be lost')
+	return hashodict((
+		('values', tuple(dtype.categories.values)),
+		('type', type_name),
+		('ordered', bool(dtype.ordered)),
+	))
+
+
 def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
+	if isinstance(obj, (DataFrame, Series)) and not primitives:
+		_check_pandas_dtypes(obj.dtypes if isinstance(obj, DataFrame) else (obj.dtype,))
 	if isinstance(obj, DataFrame):
 		repr = hashodict()
 		columns = tuple(obj.columns)
@@ -375,6 +420,9 @@ def pandas_encode(obj, primitives=False):
 				('column_order', columns),
 				('types', tuple(str(dt) for dt in obj.dtypes)),
 			))
+			categories = tuple(_pandas_categories(dt) for dt in obj.dtypes)
+			if any(categories):
+				repr['__pandas_dataframe__']['categories'] = categories
 			if index_in_meta:
 				# a column named 'index' would clash with the index key, so store the index in the metadata
 				repr['__pandas_dataframe__']['index'] = tuple(obj.index.values)
@@ -391,9 +439,12 @@ def pandas_encode(obj, primitives=False):
 		repr = hashodict()
 		if not primitives:
 			repr['__pandas_series__'] = hashodict((
-				('name', str(obj.name)),
+				('name', _pandas_series_name(obj.name)),
 				('type', str(obj.dtype)),
 			))
+			categories = _pandas_categories(obj.dtype)
+			if categories:
+				repr['__pandas_series__']['categories'] = categories
 		repr['index'] = tuple(obj.index.values)
 		repr['data'] = tuple(obj.values)
 		return repr
