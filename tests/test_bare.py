@@ -557,6 +557,17 @@ def test_naive_date_time():
 	assert obj == datetime(year=1988, month=3, day=15, hour=8, minute=3, second=59, microsecond=7)
 
 
+@pytest.mark.parametrize('value', (
+	datetime(2025, 11, 2, 1, 30, fold=1),
+	time(1, 30, fold=1),
+))
+def test_naive_fold_round_trip(value):
+	restored = loads(dumps(value))
+	assert restored == value
+	assert restored.fold == 1
+	assert '"fold"' not in dumps(value.replace(fold=0))
+
+
 def test_primitive_naive_date_time():
 	json = dumps(DTOBJ, primitives=True)
 	back = loads(json)

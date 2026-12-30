@@ -127,6 +127,8 @@ def json_date_time_encode(obj, primitives=False):
 				('microseconds', obj.microseconds)])
 	else:
 		return obj
+	if isinstance(obj, (datetime, time)) and obj.fold:
+		dct['fold'] = obj.fold
 	return dct
 
 
