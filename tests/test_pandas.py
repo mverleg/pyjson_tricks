@@ -5,7 +5,7 @@ from collections import OrderedDict
 import pytest
 from numpy import float32, int64, linspace, isnan
 from numpy.testing import assert_equal
-from pandas import DataFrame, Series, array, date_range, period_range
+from pandas import Categorical, DataFrame, Series, array, date_range, period_range, to_datetime, to_timedelta
 from pandas.testing import assert_frame_equal, assert_series_equal
 from json_tricks import dumps, loads
 from tests.test_bare import nonpdata
@@ -142,6 +142,41 @@ def test_pandas_object_series(values):
 	back = loads(dumps(series))
 	assert_series_equal(back, series)
 	assert list(back) == values
+
+
+@pytest.mark.parametrize('values', (
+	Categorical(['small', 'large', None], categories=['small', 'medium', 'large'], ordered=True),
+	Categorical(['b', 'a', 'b'], categories=['b', 'a', 'z']),
+	Categorical([3, 1, 3], categories=[3, 2, 1], ordered=True),
+	Categorical([None, None, None], categories=['a']),
+	Categorical(date_range('2026-01-01', periods=3, tz='Asia/Tokyo'), ordered=True),
+), ids=('ordered', 'unordered', 'numbers', 'empty', 'dates'))
+def test_pandas_categories(values):
+	series = Series(values, name='col')
+	assert_series_equal(loads(dumps(series, allow_nan=True)), series)
+	df = DataFrame({'col': values, 'nr': [1, 2, 3], 'other': Categorical(['y', 'x', 'y'])})
+	back = loads(dumps(df, allow_nan=True))
+	assert_frame_equal(back, df)
+	assert_frame_equal(back.sort_values('col'), df.sort_values('col'))
+
+
+@pytest.mark.parametrize('values', (
+	to_datetime([1, 2000], unit='ns'),
+	to_timedelta([1, 2000], unit='ns'),
+), ids=('datetime', 'timedelta'))
+def test_pandas_categories_with_nanoseconds_raise(values):
+	with pytest.raises(ValueError, match='nanoseconds'):
+		dumps(Series(Categorical(values)))
+
+
+def test_pandas_stored_without_categories():
+	series = loads('{"__pandas_series__": {"name": "x", "type": "category"}, "index": [0, 1], "data": ["b", "a"]}')
+	assert_series_equal(series, Series(['b', 'a'], name='x', dtype='category'))
+
+
+@pytest.mark.parametrize('name', (float('nan'), float('inf'), -float('inf')))
+def test_pandas_not_finite_series_name(name):
+	assert loads(dumps(Series([1, 2], name=name))).name == str(name)
 
 
 @pytest.mark.parametrize('dtype', ('period[M]', 'category'))

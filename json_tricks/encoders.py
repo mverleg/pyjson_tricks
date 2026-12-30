@@ -363,8 +363,8 @@ def _pandas_column_key(name, primitives):
 
 
 def _pandas_series_name(name):
-	from numpy import bool_, floating, integer
-	if name is None or isinstance(name, (int, float, bool_, floating, integer)):
+	from numpy import bool_, floating, integer, isfinite
+	if name is None or (isinstance(name, (int, float, bool_, floating, integer)) and isfinite(float(name))):
 		return name
 	return str(name)
 
@@ -375,6 +375,24 @@ def _check_pandas_dtypes(dtypes):
 		values = dtype.categories.dtype if isinstance(dtype, CategoricalDtype) else dtype
 		if isinstance(values, PeriodDtype):
 			raise TypeError('pandas data of type {} could not be encoded, its values would be lost'.format(values))
+
+
+def _pandas_categories(dtype):
+	"""
+	Describe the categories of a categorical column, `None` for other columns.
+	"""
+	from pandas import CategoricalDtype
+	if not isinstance(dtype, CategoricalDtype):
+		return None
+	nanoseconds = getattr(dtype.categories, 'nanosecond', getattr(dtype.categories, 'nanoseconds', None))
+	if nanoseconds is not None and (nanoseconds != 0).any():
+		# The values are stored in microseconds, so they would not match their category.
+		raise ValueError('pandas categories with nanoseconds could not be encoded, their values would be lost')
+	return hashodict((
+		('values', tuple(dtype.categories.values)),
+		('type', str(dtype.categories.dtype)),
+		('ordered', bool(dtype.ordered)),
+	))
 
 
 def pandas_encode(obj, primitives=False):
@@ -390,6 +408,9 @@ def pandas_encode(obj, primitives=False):
 				('column_order', columns),
 				('types', tuple(str(dt) for dt in obj.dtypes)),
 			))
+			categories = tuple(_pandas_categories(dt) for dt in obj.dtypes)
+			if any(categories):
+				repr['__pandas_dataframe__']['categories'] = categories
 			if index_in_meta:
 				# a column named 'index' would clash with the index key, so store the index in the metadata
 				repr['__pandas_dataframe__']['index'] = tuple(obj.index.values)
@@ -409,6 +430,9 @@ def pandas_encode(obj, primitives=False):
 				('name', _pandas_series_name(obj.name)),
 				('type', str(obj.dtype)),
 			))
+			categories = _pandas_categories(obj.dtype)
+			if categories:
+				repr['__pandas_series__']['categories'] = categories
 		repr['index'] = tuple(obj.index.values)
 		repr['data'] = tuple(obj.values)
 		return repr
