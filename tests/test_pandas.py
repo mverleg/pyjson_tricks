@@ -112,6 +112,15 @@ def test_pandas_dataframe_with_ambiguous_column_keys(label):
 		dumps(df)
 
 
+@pytest.mark.parametrize('columns', (
+	(1, '1'), (True, 'true'), (None, 'null'), ('x', 'x'), ('index', 'x'),
+))
+def test_primitive_dataframe_rejects_duplicate_keys(columns):
+	df = DataFrame([[1, 2, 3]], columns=columns + (7,))
+	with pytest.raises(ValueError, match='Duplicate DataFrame column key'):
+		dumps(df, primitives=True)
+
+
 @pytest.mark.parametrize('column', (
 	Series(['a', 'b', 'a'], dtype='category'),
 	Series(array([1, None, 3], dtype='Int64')),

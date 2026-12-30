@@ -431,7 +431,7 @@ def pandas_encode(obj, primitives=False):
 		for k, name in enumerate(columns):
 			# JSON object keys are strings; keep the original labels in column_order.
 			key = _pandas_column_key(name, primitives)
-			if not primitives and key in repr:
+			if key in repr:
 				raise ValueError('Duplicate DataFrame column key: {}'.format(key))
 			repr[key] = tuple(obj.iloc[:, k].values)
 		return repr
