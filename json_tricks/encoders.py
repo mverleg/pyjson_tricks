@@ -439,6 +439,10 @@ def numpy_encode(obj, primitives=False, properties=None):
 			# elements from which compact storage is used.
 			if isinstance(use_compact, int) and not isinstance(use_compact, bool):
 				use_compact = obj.size >= use_compact
+			if obj.dtype.hasobject:
+				# The memory of an object array only holds pointers, so its contents
+				# can only be stored as text.
+				use_compact = False
 			if use_compact:
 				# If the overall json file is compressed, then don't compress the array.
 				data_json = _ndarray_to_bin_str(obj, do_compress=not json_compression, store_endianness=store_endianness)
