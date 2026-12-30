@@ -159,6 +159,16 @@ def test_strip_comments():
 	assert valid == test_json_without_comments.replace('#', '//')
 
 
+@pytest.mark.parametrize('text', (
+	'say "#1"', '\\"#', '"//', 'a \\ "b" // c', 'a.b("\\", "/")\nf.g("#")\n', '', '"', '\\',
+))
+@pytest.mark.parametrize('comment', ('', ' # comment', ' // "comment"', ' # it "is'))
+def test_strip_comments_keeps_strings(text, comment):
+	source = dumps({text: text, 'other': [text, 1]})
+	assert strip_comments(source + comment) == source
+	assert loads(source + comment, ignore_comments=True) == {text: text, 'other': [text, 1]}
+
+
 def test_comments_preserve_unicode_separators():
 	text = u'one\u0085two\u2028three\u2029four'
 	for newline in ('\n', '\r\n', '\r'):
