@@ -379,6 +379,14 @@ def test_decode_compact_no_inline_compression():
 	assert_equal(data[0], array([[1.0, 2.0], [3.0, 4.0]]))
 
 
+@mark.parametrize('dtype', ['datetime64[D]', 'timedelta64[ns]'])
+def test_compact_temporal_arrays(dtype):
+	data = array([[1, -2], [0, 'NaT']], dtype=dtype)
+	restored = loads(dumps(data, properties={'ndarray_compact': True}))
+	assert restored.dtype == data.dtype
+	assert_equal(restored, data)
+
+
 def test_empty():
 	# issue https://github.com/mverleg/pyjson_tricks/issues/76
 	datas = [

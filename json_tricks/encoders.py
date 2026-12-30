@@ -478,6 +478,9 @@ def _ndarray_to_bin_str(array, do_compress, store_endianness):
 	if store_endianness != 'suppress':
 		byteorder = '<' if (store_endianness or sys.byteorder) == 'little' else '>'
 		array = array.astype(array.dtype.newbyteorder(byteorder), copy=False)
+	# NumPy cannot expose datetime64 or timedelta64 directly through the buffer protocol.
+	if array.dtype.kind in 'Mm':
+		array = array.view('int64')
 	data = array.data
 	if do_compress:
 		small = gzip_compress(data, compresslevel=9)
