@@ -414,7 +414,7 @@ def pandas_encode(obj, primitives=False):
 	if isinstance(obj, DataFrame):
 		repr = hashodict()
 		columns = tuple(obj.columns)
-		index_in_meta = not primitives and 'index' in columns
+		has_index_column = 'index' in columns
 		if not primitives:
 			repr['__pandas_dataframe__'] = hashodict((
 				('column_order', columns),
@@ -423,10 +423,10 @@ def pandas_encode(obj, primitives=False):
 			categories = tuple(_pandas_categories(dt) for dt in obj.dtypes)
 			if any(categories):
 				repr['__pandas_dataframe__']['categories'] = categories
-			if index_in_meta:
+			if has_index_column:
 				# a column named 'index' would clash with the index key, so store the index in the metadata
 				repr['__pandas_dataframe__']['index'] = tuple(obj.index.values)
-		if not index_in_meta:
+		if not has_index_column:
 			repr['index'] = tuple(obj.index.values)
 		for k, name in enumerate(columns):
 			# JSON object keys are strings; keep the original labels in column_order.

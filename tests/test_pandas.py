@@ -112,8 +112,13 @@ def test_pandas_dataframe_with_ambiguous_column_keys(label):
 		dumps(df)
 
 
+def test_primitive_dataframe_keeps_reset_index_column():
+	df = DataFrame({'x': [1, 2]}, index=[10, 20]).reset_index()
+	assert loads(dumps(df, primitives=True)) == {'index': [10, 20], 'x': [1, 2]}
+
+
 @pytest.mark.parametrize('columns', (
-	(1, '1'), (True, 'true'), (None, 'null'), ('x', 'x'), ('index', 'x'),
+	(1, '1'), (True, 'true'), (None, 'null'), ('x', 'x'), ('index', 'index'),
 ))
 def test_primitive_dataframe_rejects_duplicate_keys(columns):
 	df = DataFrame([[1, 2, 3]], columns=columns + (7,))
