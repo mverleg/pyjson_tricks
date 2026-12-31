@@ -140,7 +140,7 @@ def dump(obj, fp, sort_keys=None, cls=None, obj_encoders=DEFAULT_ENCODERS, extra
 	"""
 	Convert a nested data structure to a json string.
 
-	:param fp: File handle or path to write to.
+	:param fp: File handle or path to write to. Text files opened by path are written as UTF-8.
 	:param compression: The gzip compression level, or None for no compression.
 	:param force_flush: If True, flush the file handle used, when possibly also in the operating system (default False).
 
@@ -155,7 +155,7 @@ def dump(obj, fp, sort_keys=None, cls=None, obj_encoders=DEFAULT_ENCODERS, extra
 		if compression:
 			fh = open(fp, 'wb+')
 		else:
-			fh = open(fp, 'w+')
+			fh = open(fp, 'w+', encoding=ENCODING)
 	else:
 		fh = fp
 		if conv_str_byte:
@@ -274,7 +274,7 @@ def load(fp, preserve_order=True, ignore_comments=None, decompression=None, obj_
 	"""
 	Convert a nested data structure to a json string.
 
-	:param fp: File handle or path to load from.
+	:param fp: File handle or path to load from. Text files opened by path are read as UTF-8.
 
 	The other arguments are identical to loads.
 	"""
@@ -287,7 +287,7 @@ def load(fp, preserve_order=True, ignore_comments=None, decompression=None, obj_
 					# This attempts to detect gzip mode; gzip should always
 					# have this header, and text json can't have it.
 					open_binary = (fh.read(2) == b'\x1f\x8b')
-			with open(fp, 'rb' if open_binary else 'r') as fh:
+			with open(fp, 'rb') if open_binary else open(fp, 'r', encoding=ENCODING) as fh:
 				string = fh.read()
 		else:
 			string = fp.read()
