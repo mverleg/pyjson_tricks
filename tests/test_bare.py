@@ -10,6 +10,7 @@ from io import BytesIO, StringIO
 from math import pi, exp
 from os.path import join
 from tempfile import mkdtemp
+from unittest.mock import Mock
 from warnings import catch_warnings, simplefilter
 
 import pytest
@@ -232,6 +233,13 @@ def test_string_compression():
 	assert ordered_map == data2
 	data3 = loads(json, decompression=None)
 	assert ordered_map == data3
+
+
+def test_flush_without_fileno():
+	stream = Mock(spec=['write', 'flush'])
+	dump(nonpdata, stream, force_flush=True)
+	stream.write.assert_called_once_with(dumps(nonpdata))
+	stream.flush.assert_called_once_with()
 
 
 def test_flush_no_errors():

@@ -186,10 +186,12 @@ def dump(obj, fp, sort_keys=None, cls=None, obj_encoders=DEFAULT_ENCODERS, extra
 		if force_flush:
 			fh.flush()
 			try:
-				if fh.fileno() is not None:
-					fsync(fh.fileno())
-			except (ValueError,):
-				pass
+				fd = fh.fileno()
+			except (AttributeError, ValueError):
+				# File-like streams may lack fileno() or raise io.UnsupportedOperation.
+				fd = None
+			if fd is not None:
+				fsync(fd)
 		if isinstance(fp, str_type):
 			fh.close()
 	return txt
