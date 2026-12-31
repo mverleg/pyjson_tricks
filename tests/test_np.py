@@ -182,6 +182,19 @@ def test_dump_np_scalars():
 	assert data[2] == tuple(rec[2])
 
 
+def test_dump_np_longdouble():
+	from numpy import longdouble, clongdouble
+	with catch_warnings():
+		simplefilter('ignore')
+		assert loads(dumps(longdouble(1.5))) == 1.5
+		assert loads(dumps(clongdouble(1.5 - 2j))) == 1.5 - 2j
+		for dtype in (longdouble, clongdouble):
+			arr = array([1.5, -2.25], dtype=dtype)
+			rec = loads(dumps(arr))
+			assert rec.dtype == arr.dtype
+			assert array_equal(rec, arr)
+
+
 def test_ndarray_object_nesting():
 	# Based on issue 53
 	# With nested ndarrays
