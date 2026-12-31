@@ -193,10 +193,15 @@ class EnumInstanceHook(ClassInstanceHookBase):
 			return dct
 		if '__enum__' not in dct:
 			return dct
+		from enum import Flag
 		cls_lookup_map = properties.get('cls_lookup_map', {})
 		mod, name = dct['__enum__']['__enum_instance_type__']
 		Cls = self.get_cls_from_instance_type(mod, name, cls_lookup_map=cls_lookup_map)
-		return Cls[dct['__enum__']['name']]
+		member_name = dct['__enum__']['name']
+		if 'value' in dct['__enum__'] and issubclass(Cls, Flag) and member_name not in Cls.__members__:
+			# A combination of flags, like `Perm.R | Perm.W`, is not a named member.
+			return Cls(dct['__enum__']['value'])
+		return Cls[member_name]
 
 
 class ClassInstanceHook(ClassInstanceHookBase):

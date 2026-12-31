@@ -4,7 +4,7 @@
 import sys
 from datetime import datetime
 from functools import partial
-from enum import Enum, IntEnum
+from enum import Enum, Flag, IntEnum, IntFlag
 from json_tricks import dumps, loads, encode_intenums_inplace
 from json_tricks.encoders import enum_instance_encode
 
@@ -19,6 +19,18 @@ class MyEnum(Enum):
 
 class MyIntEnum(IntEnum):
 	int_member = 1
+
+
+class MyFlag(Flag):
+	read = 1
+	write = 2
+	execute = 4
+	read_write = 3
+
+
+class MyIntFlag(IntFlag):
+	read = 1
+	write = 2
 
 
 def test_enum():
@@ -107,3 +119,25 @@ def test_with_value():
 	assert back[1]['__enum__']['value'] == timepoint_encoding
 
 
+def test_flag_combinations():
+	for value in range(8):
+		member = MyFlag(value)
+		back = loads(dumps(member))
+		assert isinstance(back, MyFlag)
+		assert back == member
+
+
+def test_named_flag_format():
+	# Only combinations without a name of their own need the value.
+	for member, name in ((MyFlag.read, 'read'), (MyFlag.read_write, 'read_write')):
+		encoding = loads(dumps(member), obj_pairs_hooks=())
+		assert encoding['__enum__']['name'] == name
+		assert 'value' not in encoding['__enum__']
+
+
+def test_int_flag_combination():
+	member = MyIntFlag.read | MyIntFlag.write
+	assert dumps(member) == '3'
+	back = loads(dumps(enum_instance_encode(member)))
+	assert isinstance(back, MyIntFlag)
+	assert back == member
