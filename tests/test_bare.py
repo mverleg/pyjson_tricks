@@ -281,6 +281,19 @@ def test_hooks_called_once_if_no_comments():
 	assert call_count[0] == 1
 
 
+def test_hook_value_error_is_not_retried():
+	calls = []
+	def hook(obj):
+		calls.append(obj)
+		if len(calls) == 1:
+			raise ValueError('hook failed')
+		return obj
+
+	with raises(ValueError, match='hook failed'):
+		loads('{"abc": 123}', extra_obj_pairs_hooks=(hook,))
+	assert len(calls) == 1
+
+
 def test_hooks_called_once_if_comment_before():
 	call_count = [0]
 	def counting_hook(obj, *args):
