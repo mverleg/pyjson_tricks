@@ -229,3 +229,22 @@ def test_pandas_period_raises(dtype):
 def test_pandas_stored_period_raises(txt):
 	with pytest.raises(TypeError, match='period'):
 		loads(txt)
+
+
+@pytest.mark.parametrize('rows', (2, 3))
+@pytest.mark.parametrize('column', ('value', 'index'))
+def test_pandas_multiindex(rows, column):
+	from pandas import MultiIndex
+	index = MultiIndex.from_tuples([('FI', 'Helsinki'), ('FI', 'Turku'), ('SE', 'Stockholm')][:rows], names=['country', 'city'])
+	series = Series(range(rows), index=index, name=column)
+	assert_series_equal(loads(dumps(series)), series)
+	df = series.to_frame()
+	assert_frame_equal(loads(dumps(df)), df)
+
+
+def test_pandas_grouped_dataframe():
+	df = DataFrame({'country': ['FI', 'FI', 'SE'], 'year': [2024, 2025, 2024], 'sales': [10, 20, 30]})
+	grouped = df.groupby(['country', 'year']).sum()
+	back = loads(dumps(grouped))
+	assert_frame_equal(back, grouped)
+	assert back.loc[('FI', 2025), 'sales'] == 20

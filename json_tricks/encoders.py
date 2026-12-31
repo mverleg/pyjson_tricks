@@ -408,6 +408,13 @@ def _pandas_categories(dtype):
 	))
 
 
+def _pandas_index_metadata(index):
+	from pandas import MultiIndex
+	if isinstance(index, MultiIndex):
+		return {'multiindex': tuple(index.names)}
+	return {}
+
+
 def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
 	if isinstance(obj, (DataFrame, Series)) and not primitives:
@@ -421,6 +428,7 @@ def pandas_encode(obj, primitives=False):
 				('column_order', columns),
 				('types', tuple(str(dt) for dt in obj.dtypes)),
 			))
+			repr['__pandas_dataframe__'].update(_pandas_index_metadata(obj.index))
 			categories = tuple(_pandas_categories(dt) for dt in obj.dtypes)
 			if any(categories):
 				repr['__pandas_dataframe__']['categories'] = categories
@@ -443,6 +451,7 @@ def pandas_encode(obj, primitives=False):
 				('name', _pandas_series_name(obj.name)),
 				('type', str(obj.dtype)),
 			))
+			repr['__pandas_series__'].update(_pandas_index_metadata(obj.index))
 			categories = _pandas_categories(obj.dtype)
 			if categories:
 				repr['__pandas_series__']['categories'] = categories
