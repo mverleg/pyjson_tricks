@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from collections import OrderedDict
+from datetime import timedelta, timezone
 import pytest
 from numpy import float32, int64, longdouble, linspace, isnan
 from numpy.testing import assert_equal
@@ -229,3 +230,26 @@ def test_pandas_period_raises(dtype):
 def test_pandas_stored_period_raises(txt):
 	with pytest.raises(TypeError, match='period'):
 		loads(txt)
+
+
+@pytest.mark.parametrize('tz', ('UTC', 'Europe/Helsinki', 'Asia/Tokyo', timezone(timedelta(hours=5, minutes=30))))
+@pytest.mark.parametrize('column', ('value', 'index'))
+def test_pandas_timezone_index(tz, column):
+	index = date_range('2026-10-25 00:00', periods=5, freq='h', tz=tz).as_unit('us')
+	series = Series(range(5), index=index, name=column)
+	back = loads(dumps(series))
+	assert back.index.equals(index)
+	assert back.index.tz == index.tz
+	df = series.to_frame()
+	back_df = loads(dumps(df))
+	assert back_df.index.equals(index)
+	assert back_df.index.tz == index.tz
+
+
+def test_pandas_timezone_index_with_missing_dates():
+	from pandas import DatetimeIndex, NaT
+	index = DatetimeIndex([NaT, to_datetime('2026-01-01', utc=True)]).as_unit('us')
+	series = Series([1, 2], index=index)
+	assert_series_equal(loads(dumps(series)), series, check_freq=False)
+	empty = series.iloc[:0]
+	assert_series_equal(loads(dumps(empty)), empty, check_freq=False)
