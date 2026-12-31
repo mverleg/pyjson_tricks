@@ -742,6 +742,27 @@ def test_fallback_hooks():
 	))
 
 
+def test_fallback_encoder_without_is_changed():
+	unknown = object()
+	calls = []
+
+	def fallback(obj):
+		calls.append(obj)
+		return 'unknown'
+
+	txt = dumps([{1, 2}, unknown], fallback_encoders=[fallback])
+	assert loads(txt) == [{1, 2}, 'unknown']
+	assert calls == [unknown]
+
+
+def test_fallback_encoder_receives_requested_keywords():
+	def fallback(obj, properties):
+		return properties['placeholder']
+
+	txt = dumps(object(), fallback_encoders=[fallback], properties={'placeholder': 'missing'})
+	assert loads(txt) == 'missing'
+
+
 def test_empty_string_with_url():
 	""" Originally for https://github.com/mverleg/pyjson_tricks/issues/51 """
 	txt = '{"foo": "", "bar": "http://google.com"}'

@@ -50,11 +50,9 @@ class TricksEncoder(JSONEncoder):
 		if silence_typeerror and not getattr(TricksEncoder, '_deprecated_silence_typeerror'):
 			TricksEncoder._deprecated_silence_typeerror = True
 			sys.stderr.write('TricksEncoder.silence_typeerror is deprecated and may be removed in a future version\n')
-		self.obj_encoders = []
-		if obj_encoders:
-			self.obj_encoders = list(obj_encoders)
-		self.obj_encoders.extend(_fallback_wrapper(encoder) for encoder in list(fallback_encoders))
-		self.obj_encoders = [filtered_wrapper(enc) for enc in self.obj_encoders]
+		self.obj_encoders = [filtered_wrapper(enc) for enc in (obj_encoders or ())]
+		# The fallback guard needs is_changed even when the encoder does not accept it.
+		self.obj_encoders.extend(_fallback_wrapper(filtered_wrapper(enc)) for enc in fallback_encoders)
 		self.silence_typeerror = silence_typeerror
 		self.properties = properties
 		self.primitives = primitives
