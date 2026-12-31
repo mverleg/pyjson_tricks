@@ -479,7 +479,7 @@ def numpy_encode(obj, primitives=False, properties=None):
 
 	:param primitives: If True, arrays are serialized as (nested) lists without meta info.
 	"""
-	from numpy import ndarray, generic
+	from numpy import ndarray, generic, longdouble, clongdouble
 
 	if isinstance(obj, ndarray):
 		if primitives:
@@ -525,6 +525,11 @@ def numpy_encode(obj, primitives=False, properties=None):
 		if NumpyEncoder.SHOW_SCALAR_WARNING:
 			NumpyEncoder.SHOW_SCALAR_WARNING = False
 			warnings.warn('json-tricks: numpy scalar serialization is experimental and may work differently in future versions')
+		# `item()` returns longdouble and clongdouble unchanged, as Python has no type that holds them.
+		if isinstance(obj, clongdouble):
+			return complex(obj)
+		if isinstance(obj, longdouble):
+			return float(obj)
 		return obj.item()
 	return obj
 
