@@ -275,6 +275,13 @@ def _pandas_column(data, type_name, categories=None):
 	return Series(data, dtype=dtype).array
 
 
+def _pandas_index(indx, meta):
+	if 'index_timezone' in meta:
+		from pandas import DatetimeIndex
+		return DatetimeIndex(_pandas_column(indx, meta['index_timezone']))
+	return indx
+
+
 def pandas_hook(dct):
 	if not isinstance(dct, dict):
 		return dct
@@ -296,7 +303,7 @@ def pandas_hook(dct):
 			data[name] = _pandas_column(dct[str(name)], tp, cats)
 		return DataFrame(
 			data=data,
-			index=indx,
+			index=_pandas_index(indx, meta),
 			columns=meta['column_order'],
 			# mixed `dtypes` argument not supported, so use duct of numpy arrays
 		)
@@ -308,7 +315,7 @@ def pandas_hook(dct):
 		data = _pandas_column(dct['data'], meta['type'], meta.get('categories'))
 		return Series(
 			data=data,
-			index=indx,
+			index=_pandas_index(indx, meta),
 			name=meta['name'],
 			dtype=data.dtype if 'categories' in meta else pandas_dtype(meta['type']),
 		)
