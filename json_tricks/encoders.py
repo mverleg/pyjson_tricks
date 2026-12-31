@@ -137,8 +137,9 @@ def enum_instance_encode(obj, primitives=False, with_enum_value=False):
 	imported in the same way.
 	:param primitives: If true, encode the enum values as primitive (more readable, but cannot be restored automatically).
 	:param with_enum_value: If true, the value of the enum is also exported (it is not used during import, as it should be constant).
+		Combined flags without a name of their own always include the value, because it is needed to restore them.
 	"""
-	from enum import Enum
+	from enum import Enum, Flag
 	if not isinstance(obj, Enum):
 		return obj
 	if primitives:
@@ -152,7 +153,7 @@ def enum_instance_encode(obj, primitives=False, with_enum_value=False):
 			name=obj.name,
 		),
 	)
-	if with_enum_value:
+	if with_enum_value or (isinstance(obj, Flag) and obj.name not in type(obj).__members__):
 		representation['__enum__']['value'] = obj.value
 	return representation
 
