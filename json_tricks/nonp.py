@@ -1,5 +1,5 @@
 import warnings
-from json import loads as json_loads
+from json import JSONDecodeError, loads as json_loads
 from os import fsync
 from sys import exc_info
 
@@ -246,7 +246,7 @@ def loads(string, preserve_order=True, ignore_comments=None, decompression=None,
 		try:
 			# first try to parse without stripping comments
 			return _strip_loads(string, hook, False, **jsonkwargs)
-		except ValueError:
+		except JSONDecodeError:
 			# if this fails, re-try parsing after stripping comments
 			result = _strip_loads(string, hook, True, **jsonkwargs)
 			if not getattr(loads, '_ignore_comments_warned', False):
