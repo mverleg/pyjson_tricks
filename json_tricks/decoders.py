@@ -422,9 +422,11 @@ def _scalar_to_numpy(data, dtype):
 	"""
 	From scalar value to numpy type.
 	"""
-	import numpy as nptypes
-	dtype = getattr(nptypes, dtype)
-	return dtype(data)
+	from numpy import empty
+	# Not every dtype is the name of a numpy type, e.g. `<U3` or `datetime64[D]`.
+	arr = empty((), dtype=dtype)
+	arr[()] = data
+	return arr[()]
 
 
 def json_nonumpy_obj_hook(dct):

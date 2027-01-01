@@ -400,6 +400,24 @@ def test_compact_temporal_arrays(dtype):
 	assert_equal(restored, data)
 
 
+@mark.parametrize('compact', (False, True))
+@mark.parametrize('data', (
+	array(5.5),
+	array(False),
+	array(1+2j),
+	array('abc'),
+	array(b'ab'),
+	array('2020-01-02', dtype='datetime64[D]'),
+	array(90, dtype='timedelta64[s]'),
+	array('a', dtype='object'),
+))
+def test_zero_dimensional_arrays(data, compact):
+	back = loads(dumps(data, properties={'ndarray_compact': compact}))
+	assert type(back) is type(data[()])
+	assert back == data[()]
+	assert getattr(back, 'dtype', data.dtype) == data.dtype
+
+
 def test_empty():
 	# issue https://github.com/mverleg/pyjson_tricks/issues/76
 	datas = [
