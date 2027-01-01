@@ -415,6 +415,16 @@ def _pandas_index_metadata(index):
 	return {}
 
 
+def _pandas_values(column, primitives):
+	from numpy import datetime64, timedelta64
+	from pandas import CategoricalDtype
+	if not primitives and isinstance(column.dtype, CategoricalDtype):
+		if column.dtype.categories.dtype.type in (datetime64, timedelta64):
+			# NaT has NaN date fields. Store null so pandas can restore it from the category dtype.
+			return tuple(column.to_numpy(dtype=object, na_value=None))
+	return tuple(column.values)
+
+
 def pandas_encode(obj, primitives=False):
 	from pandas import DataFrame, Series
 	if isinstance(obj, (DataFrame, Series)) and not primitives:
@@ -442,7 +452,7 @@ def pandas_encode(obj, primitives=False):
 			key = _pandas_column_key(name, primitives)
 			if key in repr:
 				raise ValueError('Duplicate DataFrame column key: {}'.format(key))
-			repr[key] = tuple(obj.iloc[:, k].values)
+			repr[key] = _pandas_values(obj.iloc[:, k], primitives)
 		return repr
 	if isinstance(obj, Series):
 		repr = hashodict()
@@ -456,7 +466,7 @@ def pandas_encode(obj, primitives=False):
 			if categories:
 				repr['__pandas_series__']['categories'] = categories
 		repr['index'] = tuple(obj.index.values)
-		repr['data'] = tuple(obj.values)
+		repr['data'] = _pandas_values(obj, primitives)
 		return repr
 	return obj
 

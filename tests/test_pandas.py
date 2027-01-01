@@ -198,6 +198,17 @@ def test_pandas_categories_with_nanoseconds_raise(values):
 		dumps(Series(Categorical(values)))
 
 
+@pytest.mark.parametrize('values', (
+	to_datetime(['2026-01-01', None, '2026-01-03']),
+	to_timedelta(['1 day', None, '3 days']),
+), ids=('datetime', 'timedelta'))
+def test_pandas_categories_with_missing_time(values):
+	series = Series(Categorical(values, ordered=True), name='col')
+	assert_series_equal(loads(dumps(series)), series)
+	df = DataFrame({'col': series})
+	assert_frame_equal(loads(dumps(df)), df)
+
+
 def test_pandas_stored_without_categories():
 	series = loads('{"__pandas_series__": {"name": "x", "type": "category"}, "index": [0, 1], "data": ["b", "a"]}')
 	assert_series_equal(series, Series(['b', 'a'], name='x', dtype='category'))
