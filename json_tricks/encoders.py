@@ -479,7 +479,7 @@ def numpy_encode(obj, primitives=False, properties=None):
 
 	:param primitives: If True, arrays are serialized as (nested) lists without meta info.
 	"""
-	from numpy import ndarray, generic, longdouble, clongdouble
+	from numpy import ndarray, generic, longdouble, clongdouble, ascontiguousarray
 
 	if isinstance(obj, ndarray):
 		if primitives:
@@ -506,6 +506,9 @@ def numpy_encode(obj, primitives=False, properties=None):
 				# The memory of an object array only holds pointers, so its contents
 				# can only be stored as text.
 				use_compact = False
+			if use_compact and not obj.flags['C_CONTIGUOUS'] and not obj.flags['F_CONTIGUOUS']:
+				# A view such as a slice with a step has no memory order of its own, so store it as a C-ordered copy.
+				obj = ascontiguousarray(obj)
 			if use_compact:
 				# If the overall json file is compressed, then don't compress the array.
 				data_json = _ndarray_to_bin_str(obj, do_compress=not json_compression, store_endianness=store_endianness)
