@@ -506,6 +506,9 @@ def numpy_encode(obj, primitives=False, properties=None):
 				# The memory of an object array only holds pointers, so its contents
 				# can only be stored as text.
 				use_compact = False
+			if obj.ndim == 0:
+				# A single value is loaded as a scalar, which is always stored as text.
+				use_compact = False
 			if use_compact:
 				# If the overall json file is compressed, then don't compress the array.
 				data_json = _ndarray_to_bin_str(obj, do_compress=not json_compression, store_endianness=store_endianness)
