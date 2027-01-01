@@ -319,6 +319,15 @@ def test_compact_non_native_byteorder(dtype, values, input_byteorder, target, by
 	assert back.dtype == expected_dtype
 
 
+def test_compact_non_contiguous_view():
+	base = arange(24, dtype=float64).reshape((4, 6))
+	for view in (base[:, 1], base[::2, ::-3], base.ravel()[::5]):
+		assert not view.flags['C_CONTIGUOUS'] and not view.flags['F_CONTIGUOUS']
+		back = loads(dumps(view, properties=dict(ndarray_compact=True)))
+		assert back.shape == view.shape
+		assert_equal(back, view)
+
+
 def test_encode_compact_cutoff():
 	data = [array([[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]]), array([pi, exp(1)])]
 	gz_json = dumps(data, compression=True, properties=dict(ndarray_compact=5, ndarray_store_byteorder='little'))
