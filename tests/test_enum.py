@@ -5,6 +5,7 @@ import sys
 from datetime import datetime
 from functools import partial
 from enum import Enum, Flag, IntEnum, IntFlag
+from pytest import mark, raises
 from json_tricks import dumps, loads, encode_intenums_inplace
 from json_tricks.encoders import enum_instance_encode
 
@@ -46,6 +47,16 @@ def test_enum_instance_global():
 	json = '{"__enum__": {"__enum_instance_type__": [null, "MyEnum"], "name": "member1"}}'
 	back = loads(json, cls_lookup_map=globals())
 	assert isinstance(back, MyEnum)
+	assert back == MyEnum.member1
+
+
+@mark.parametrize('module', ['null', '"no_such_module"', '"json_tricks"'])
+def test_enum_lookup_fail(module):
+	json = '{"__enum__": {"__enum_instance_type__": [' + module + ', "MissingEnum"], "name": "member1"}}'
+	with raises(ImportError) as err:
+		loads(json)
+	assert 'cls_lookup_map' in str(err.value)
+	back = loads(json, cls_lookup_map=dict(MissingEnum=MyEnum))
 	assert back == MyEnum.member1
 
 
