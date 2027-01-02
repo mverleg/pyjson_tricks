@@ -194,7 +194,7 @@ class EnumInstanceHook(ClassInstanceHookBase):
 		if '__enum__' not in dct:
 			return dct
 		from enum import Flag
-		cls_lookup_map = properties.get('cls_lookup_map', {})
+		cls_lookup_map = properties.get('cls_lookup_map', {}) or {}
 		mod, name = dct['__enum__']['__enum_instance_type__']
 		Cls = self.get_cls_from_instance_type(mod, name, cls_lookup_map=cls_lookup_map)
 		member_name = dct['__enum__']['name']
